@@ -1,0 +1,101 @@
+# Istio Security: Role-Based Access Control (RBAC) for Admin & Student Panels
+# Enforces strict isolation between Administrative and Student-facing features
+
+apiVersion: security.istio.io/v1beta1
+kind: RequestAuthentication
+metadata:
+  name: jwt-auth
+  namespace: istio-system
+spec:
+  selector:
+    matchLabels:
+      istio: ingressgateway
+  jwtRules:
+  - issuer: "https://auth.loumi.com"
+    jwksUri: "https://auth.loumi.com/.well-known/jwks.json"
+    forwardOriginalToken: true
+---
+# POLICY 1: Admin Service Access
+# Only users with ADMIN role can access the admin-service and its sub-modules
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-admin-modules
+  namespace: loumi-apps
+spec:
+  selector:
+    matchLabels:
+      app: admin-service
+  action: ALLOW
+  rules:
+  - when:
+    - key: request.auth.claims[role]
+      values: ["ADMIN"]
+---
+# POLICY 2: AI & Monitoring Access (Restricted to Admins only)
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-admin-insights
+  namespace: loumi-apps
+spec:
+  selector:
+    matchLabels:
+      app: ai-service
+  action: ALLOW
+  rules:
+  - when:
+    - key: request.auth.claims[role]
+      values: ["ADMIN"]
+---
+# POLICY 3: Student Service Access
+# Both Admins (for review) and Students (for their own data) can access student-service
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: allow-student-service
+  namespace: loumi-apps
+spec:
+  selector:
+    matchLabels:
+      app: student-service
+  action: ALLOW
+  rules:
+  # Allow Admin full CRUD on students (Applications, Payments Verification, Documents Review)
+  - when:
+    - key: request.auth.claims[role]
+      values: ["ADMIN"]
+  # Allow Students access to their own functional paths
+  - when:
+    - key: request.auth.claims[role]
+      values: ["STUDENT"]
+    to:
+    - operation:
+        paths: 
+          - "/api/v1/student/profile*"
+          - "/api/v1/student/documents*"
+          - "/api/v1/student/payments*"
+          - "/api/v1/student/checklist*"
+          - "/api/v1/student/status*"
+---
+# POLICY 4: Default Deny (Zero Trust Architecture)
+# Ensures that any request without an explicit ALLOW policy is blocked
+apiVersion: security.istio.io/v1beta1
+kind: AuthorizationPolicy
+metadata:
+  name: global-deny-all
+  namespace: loumi-apps
+spec:
+  action: DENY
+  rules:
+  - {}
+---
+# POLICY 5: Strict mTLS
+apiVersion: security.istio.io/v1beta1
+kind: PeerAuthentication
+metadata:
+  name: mesh-wide-mtls
+  namespace: loumi-apps
+spec:
+  mtls:
+    mode: STRICT

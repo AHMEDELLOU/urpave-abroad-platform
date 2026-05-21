@@ -1,0 +1,41 @@
+# Istio Production Configuration for Loumi Project
+# This file defines DestinationRules (Circuit Breakers) and VirtualServices (Retries)
+
+# 1. Circuit Breaker Configuration
+apiVersion: networking.istio.io/v1alpha3
+kind: DestinationRule
+metadata:
+  name: global-circuit-breaker
+  namespace: istio-system
+spec:
+  host: "*.svc.cluster.local" # Apply to all internal services
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnections: 100 # Max simultaneous connections
+      http:
+        http1MaxPendingRequests: 10
+        maxRequestsPerConnection: 5
+    outlierDetection: # Failover/Fault tolerance
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 50
+---
+# 2. Retry Policy Configuration
+apiVersion: networking.istio.io/v1alpha3
+kind: VirtualService
+metadata:
+  name: default-retry-policy
+  namespace: istio-system
+spec:
+  hosts:
+    - "*"
+  http:
+    - route:
+        - destination:
+            host: "*"
+      retries:
+        attempts: 3
+        perTryTimeout: 2s
+        retryOn: "gateway-error,connect-failure,refused-stream"

@@ -1,0 +1,23 @@
+{
+  "name": "lawmi",
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "clean:ports": "powershell -ExecutionPolicy Bypass -File scripts/clean-ports.ps1",
+    "dev": "node scripts/dev.js",
+    "dev:student": "cd frontend/student-app && npm run dev -- --host 0.0.0.0 --port 5173 --strictPort",
+    "dev:admin": "cd frontend/admin-app && npm run dev -- --host 0.0.0.0 --port 5174 --strictPort",
+    "dev:api": "cd api_gateway && python -W ignore -m uvicorn main:app --reload --host 127.0.0.1 --port 8001 --log-level info",
+    "dev:agent": "cd agent_service && python -W ignore -m uvicorn main:app --reload --host 127.0.0.1 --port 8010 --log-level info",
+    "build": "concurrently \"cd frontend/student-app && npm run build\" \"cd frontend/admin-app && npm run build\"",
+    "docker": "powershell -ExecutionPolicy Bypass -File scripts/docker-start.ps1",
+    "docker:down": "docker compose down -v"
+  },
+  "devDependencies": {
+    "concurrently": "^8.2.2",
+    "dotenv": "^16.4.5"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.106.0"
+  }
+}

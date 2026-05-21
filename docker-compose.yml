@@ -1,0 +1,255 @@
+services:
+  # === Infrastructure ===
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_USER: urpave
+      POSTGRES_PASSWORD: urpave_password
+      POSTGRES_DB: urpave_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app-network
+
+  mongo:
+    image: mongo:6
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - app-network
+
+  redis:
+    image: valkey/valkey:latest
+    ports:
+      - "6379:6379"
+    networks:
+      - app-network
+
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:latest
+    container_name: redpanda
+    command:
+      - redpanda
+      - start
+      - --overprovisioned
+      - --smp
+      - "1"
+      - --memory
+      - 512M
+      - --reserve-memory
+      - 0M
+      - --node-id
+      - "0"
+      - --check=false
+      - --kafka-addr
+      - PLAINTEXT://0.0.0.0:9092
+      - --advertise-kafka-addr
+      - PLAINTEXT://redpanda:9092
+    ports:
+      - "9092:9092"
+    networks:
+      - app-network
+
+  kafka-ui:
+    image: provectuslabs/kafka-ui:latest
+    ports:
+      - "8080:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: local
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: redpanda:9092
+    depends_on:
+      - redpanda
+    networks:
+      - app-network
+
+  minio:
+    image: minio/minio
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    environment:
+      MINIO_ROOT_USER: minioadmin
+      MINIO_ROOT_PASSWORD: minioadminpassword
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+    networks:
+      - app-network
+
+  # === Microservices ===
+  api_gateway:
+    build: ./api_gateway
+    ports:
+      - "8001:8000"
+    environment:
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - AUTH_SERVICE_URL=http://auth_service:8000
+      - APPLICATION_SERVICE_URL=http://application_service:8000
+      - DOCUMENT_SERVICE_URL=http://document_service:8000
+      - UNIVERSITY_SERVICE_URL=http://university_service:8000
+      - AGENT_SERVICE_URL=http://agent_service:8010
+      - RECOMMENDATION_SERVICE_URL=http://recommendation_service:8000
+    volumes:
+      - ./backend:/app/backend
+    depends_on:
+      - auth_service
+      - application_service
+      - redis
+    networks:
+      - app-network
+
+  auth_service:
+    build: ./auth_service
+    ports:
+      - "8002:8000"
+    environment:
+      - DATABASE_URL=postgresql://urpave:urpave_password@postgres:5432/urpave_db
+      - REDIS_URL=redis://redis:6379
+      - KAFKA_BOOTSTRAP_SERVERS=redpanda:9092
+      - KAFKA_BROKER=redpanda:9092
+    depends_on:
+      - postgres
+      - redis
+      - redpanda
+    networks:
+      - app-network
+
+  application_service:
+    build: ./application_service
+    ports:
+      - "8003:8000"
+    environment:
+      - DATABASE_URL=postgresql://urpave:urpave_password@postgres:5432/urpave_db
+      - KAFKA_BOOTSTRAP_SERVERS=redpanda:9092
+      - KAFKA_BROKER=redpanda:9092
+    depends_on:
+      - postgres
+      - redpanda
+    networks:
+      - app-network
+
+  document_service:
+    build: ./document_service
+    ports:
+      - "8004:8000"
+    environment:
+      - MONGO_URL=mongodb://mongo:27017
+      - KAFKA_BOOTSTRAP_SERVERS=redpanda:9092
+      - KAFKA_BROKER=redpanda:9092
+    depends_on:
+      - mongo
+      - redpanda
+    networks:
+      - app-network
+
+  university_service:
+    build: ./university_service
+    ports:
+      - "8005:8000"
+    environment:
+      - DATABASE_URL=postgresql://urpave:urpave_password@postgres:5432/urpave_db
+      - REDIS_URL=redis://redis:6379
+      - KAFKA_BOOTSTRAP_SERVERS=redpanda:9092
+      - KAFKA_BROKER=redpanda:9092
+    depends_on:
+      - postgres
+      - redis
+      - redpanda
+    networks:
+      - app-network
+
+  notification_service:
+    build: ./notification_service
+    ports:
+      - "8006:8000"
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=redpanda:9092
+      - KAFKA_BROKER=redpanda:9092
+    depends_on:
+      - redpanda
+    networks:
+      - app-network
+
+  agent_service:
+    build: ./agent_service
+    ports:
+      - "8010:8010"
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=redpanda:9092
+      - KAFKA_BROKER=redpanda:9092
+      - REDIS_URL=redis://redis:6379
+      - AUTH_SERVICE_URL=http://auth_service:8000
+      - APPLICATION_SERVICE_URL=http://application_service:8000
+      - OLLAMA_BASE_URL=http://ollama:11434
+    depends_on:
+      - redpanda
+      - ollama
+    networks:
+      - app-network
+    volumes:
+      - ./backend:/app/backend
+
+  ollama:
+    image: ollama/ollama
+    ports:
+      - "11434:11434"
+    networks:
+      - app-network
+
+  recommendation_service:
+    build: ./recommendation_service
+    ports:
+      - "8020:8000"
+    environment:
+      - KAFKA_BOOTSTRAP_SERVERS=redpanda:9092
+      - KAFKA_BROKER=redpanda:9092
+      - REDIS_URL=redis://redis:6379
+    depends_on:
+      - redpanda
+    networks:
+      - app-network
+    volumes:
+      - ./backend:/app/backend
+
+  # === Frontend ===
+  student_frontend:
+    build: 
+      context: ./frontend/student-app
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      - VITE_API_URL=http://localhost:8001/api/student
+      - VITE_AGENT_URL=http://localhost:8010
+      - VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
+      - VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}
+    networks:
+      - app-network
+
+  admin_frontend:
+    build: 
+      context: ./frontend/admin-app
+      dockerfile: Dockerfile
+    ports:
+      - "5174:5174"
+    environment:
+      - VITE_API_URL=http://localhost:8001
+      - VITE_AGENT_URL=http://localhost:8010
+      - VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
+      - VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}
+    networks:
+      - app-network
+
+networks:
+  app-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  mongo_data:
+  minio_data:

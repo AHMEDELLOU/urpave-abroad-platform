@@ -1,0 +1,62 @@
+# Istio Resiliency Configuration: Circuit Breakers and Retries
+# Namespace: loumi-apps
+
+apiVersion: networking.istio.io/v1alpha3
+kind: DestinationRule
+metadata:
+  name: admin-resiliency
+  namespace: loumi-apps
+spec:
+  host: admin-service
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnections: 100
+      http:
+        http1MaxPendingRequests: 10
+        maxRequestsPerConnection: 10
+    outlierDetection:
+      consecutive5xxErrors: 3
+      interval: 5s
+      baseEjectionTime: 30s
+      maxEjectionPercent: 10
+---
+apiVersion: networking.istio.io/v1alpha3
+kind: DestinationRule
+metadata:
+  name: student-resiliency
+  namespace: loumi-apps
+spec:
+  host: student-service
+  trafficPolicy:
+    connectionPool:
+      tcp:
+        maxConnections: 200 # Students have higher traffic
+      http:
+        http1MaxPendingRequests: 20
+        maxRequestsPerConnection: 10
+    outlierDetection:
+      consecutive5xxErrors: 5
+      interval: 10s
+      baseEjectionTime: 60s
+      maxEjectionPercent: 20
+---
+# Retry Policies via VirtualService updates (applied in gateway.yaml, but can be separate)
+# Here we define a global retry logic for all services in loumi-apps
+apiVersion: networking.istio.io/v1alpha3
+kind: VirtualService
+metadata:
+  name: global-resiliency
+  namespace: loumi-apps
+spec:
+  hosts:
+  - "admin-service"
+  - "student-service"
+  http:
+  - route:
+    - destination:
+        host: admin-service
+    retries:
+      attempts: 3
+      perTryTimeout: 2s
+      retryOn: "gateway-error,connect-failure,refused-stream"

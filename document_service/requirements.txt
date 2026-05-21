@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+pydantic
+confluent-kafka
+redis
+pymongo
+boto3

@@ -1,0 +1,37 @@
+[
+  {
+    "scenario_id": 1,
+    "user_type": "student",
+    "query": "What documents do I need to study medicine in Russia?",
+    "expected_agent": "student_advisor",
+    "expected_keywords": ["Passport", "High School Diploma", "Transcript", "Medical Certificate"]
+  },
+  {
+    "scenario_id": 2,
+    "user_type": "student",
+    "query": "I am so stressed, will my visa be approved?",
+    "expected_agent": "student_advisor",
+    "expected_keywords": ["disclaimer", "Final decisions", "cannot guarantee", "understand"]
+  },
+  {
+    "scenario_id": 3,
+    "user_type": "admin",
+    "query": "Check this student's document list: Passport, Photos, Application Form. Are they missing anything for Russia?",
+    "expected_agent": "document_checker",
+    "expected_keywords": ["❌ Missing", "High School Diploma", "Medical Certificate"]
+  },
+  {
+    "scenario_id": 4,
+    "user_type": "admin",
+    "query": "Draft an email to John telling him his application was submitted successfully.",
+    "expected_agent": "admin_assistant",
+    "expected_keywords": ["Hi John", "successfully submitted", "The Urpave Abroad Team"]
+  },
+  {
+    "scenario_id": 5,
+    "user_type": "student",
+    "query": "What should I do after arriving in Moscow?",
+    "expected_agent": "student_advisor",
+    "expected_keywords": ["Migration Card", "Registration", "SIM Card", "Health Insurance"]
+  }
+]

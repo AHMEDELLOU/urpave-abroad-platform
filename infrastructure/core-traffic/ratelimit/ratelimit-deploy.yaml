@@ -1,0 +1,85 @@
+# Kubernetes Manifests for Rate Limiting System (Envoy + Redis)
+
+---
+# 1. Redis/Valkey Backend for Rate Limiting State
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ratelimit-redis
+  namespace: istio-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: ratelimit-redis
+  template:
+    metadata:
+      labels:
+        app: ratelimit-redis
+    spec:
+      containers:
+      - name: redis
+        image: redis:7-alpine
+        ports:
+        - containerPort: 6379
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ratelimit-redis
+  namespace: istio-system
+spec:
+  ports:
+  - port: 6379
+    targetPort: 6379
+  selector:
+    app: ratelimit-redis
+
+---
+# 2. Envoy Rate Limit Service
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ratelimit-service
+  namespace: istio-system
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: ratelimit-service
+  template:
+    metadata:
+      labels:
+        app: ratelimit-service
+    spec:
+      containers:
+      - name: ratelimit
+        image: envoyproxy/ratelimit:v1.6.0
+        env:
+        - name: REDIS_SOCKET_TYPE
+          value: tcp
+        - name: REDIS_URL
+          value: ratelimit-redis:6379
+        - name: RUNTIME_ROOT
+          value: /data
+        - name: RUNTIME_SUBDIRECTORY
+          value: ratelimit
+        ports:
+        - containerPort: 8081 # gRPC
+        - containerPort: 8080 # HTTP
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ratelimit-service
+  namespace: istio-system
+spec:
+  ports:
+  - name: grpc
+    port: 8081
+    targetPort: 8081
+  - name: http
+    port: 8080
+    targetPort: 8080
+  selector:
+    app: ratelimit-service

@@ -1,0 +1,90 @@
+version: '3.8'
+
+services:
+  api-gateway:
+    build: ./services/api-gateway
+    ports:
+      - "8000:8000"
+    environment:
+      - ORCHESTRATOR_URL=http://orchestrator:8001
+    depends_on:
+      - orchestrator
+
+  orchestrator:
+    build: ./services/orchestrator
+    environment:
+      - STUDENT_ADVISOR_URL=http://student-advisor:8002
+      - DOCUMENT_CHECKER_URL=http://document-checker:8003
+      - ADMIN_ASSISTANT_URL=http://admin-assistant:8004
+      - MEMORY_SERVICE_URL=http://memory-service:8005
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+    depends_on:
+      - student-advisor
+      - document-checker
+      - admin-assistant
+      - memory-service
+
+  student-advisor:
+    build: ./services/student-advisor
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+
+  document-checker:
+    build: ./services/document-checker
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+
+  admin-assistant:
+    build: ./services/admin-assistant
+    environment:
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY}
+
+  memory-service:
+    build: ./services/memory-service
+    environment:
+      - POSTGRES_URL=postgresql://urpave:urpave@postgres:5432/memorydb
+      - QDRANT_URL=http://qdrant:6333
+      - REDIS_URL=redis://redis:6379/0
+    depends_on:
+      - postgres
+      - qdrant
+      - redis
+
+  postgres:
+    image: postgres:15
+    environment:
+      - POSTGRES_USER=urpave
+      - POSTGRES_PASSWORD=urpave
+      - POSTGRES_DB=memorydb
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  qdrant:
+    image: qdrant/qdrant:latest
+    ports:
+      - "6333:6333"
+    volumes:
+      - qdrant_data:/qdrant/storage
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+
+  grafana:
+    image: grafana/grafana
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+
+volumes:
+  pgdata:
+  qdrant_data:

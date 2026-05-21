@@ -1,0 +1,23 @@
+# Rate Limit Configuration for Envoy Rate Limit Service
+# Defines limits per IP and per API-Key
+
+domain: loumi-api
+descriptors:
+  # 1. Per-IP Rate Limiting (Default for all guests)
+  - key: remote_address
+    rate_limit:
+      unit: minute
+      requests_per_unit: 60 # 60 requests per minute per IP
+
+  # 2. Per-User/API-Key Rate Limiting
+  - key: api_key
+    rate_limit:
+      unit: hour
+      requests_per_unit: 1000 # 1000 requests per hour per user
+
+  # 3. Burst Protection for specific endpoints (e.g., Login)
+  - key: path
+    value: "/api/v1/auth/login"
+    rate_limit:
+      unit: second
+      requests_per_unit: 5 # Max 5 login attempts per second

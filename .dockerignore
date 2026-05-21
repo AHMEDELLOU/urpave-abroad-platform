@@ -1,0 +1,17 @@
+node_modules
+.git
+.env
+dist
+build
+.vscode
+.idea
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache
+.venv
+venv
+env
+docker-compose.override.yml
+.dockerignore

@@ -1,0 +1,79 @@
+# Istio Gateway and VirtualService: Detailed Routing for Admin & Student Panels
+# Maps all UI modules (Dashboard, Students, Payments, AI, etc.) to backend services
+
+apiVersion: networking.istio.io/v1alpha3
+kind: Gateway
+metadata:
+  name: loumi-gateway
+  namespace: istio-system
+spec:
+  selector:
+    istio: ingressgateway
+  servers:
+  - port:
+      number: 80
+      name: http
+      protocol: HTTP
+    hosts:
+    - "api.loumi.com"
+---
+apiVersion: networking.istio.io/v1alpha3
+kind: VirtualService
+metadata:
+  name: loumi-virtualservice
+  namespace: loumi-apps
+spec:
+  hosts:
+  - "api.loumi.com"
+  gateways:
+  - istio-system/loumi-gateway
+  http:
+    # 1. AI Insights Routing
+    - match:
+      - uri:
+          prefix: "/api/v1/admin/ai-insights"
+      route:
+      - destination:
+          host: ai-service.loumi-apps.svc.cluster.local
+          port:
+            number: 80
+
+    # 2. Monitoring & System Health
+    - match:
+      - uri:
+          prefix: "/api/v1/admin/monitoring"
+      route:
+      - destination:
+          host: monitoring-service.loumi-apps.svc.cluster.local
+          port:
+            number: 80
+
+    # 3. Main Admin Panel Routing (Dashboard, Students, Applications, Documents, etc.)
+    - match:
+      - uri:
+          prefix: "/api/v1/admin"
+      route:
+      - destination:
+          host: admin-service.loumi-apps.svc.cluster.local
+          port:
+            number: 80
+
+    # 4. Student Panel Routing (Profile, Documents, Payments, Checklist)
+    - match:
+      - uri:
+          prefix: "/api/v1/student"
+      route:
+      - destination:
+          host: student-service.loumi-apps.svc.cluster.local
+          port:
+            number: 80
+
+    # 5. Global Search & Notifications (Handled by Admin Service)
+    - match:
+      - uri:
+          prefix: "/api/v1/notifications"
+      route:
+      - destination:
+          host: admin-service.loumi-apps.svc.cluster.local
+          port:
+            number: 80

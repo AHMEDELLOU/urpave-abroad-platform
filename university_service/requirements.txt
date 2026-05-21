@@ -1,0 +1,7 @@
+fastapi
+uvicorn
+pydantic
+confluent-kafka
+redis
+sqlalchemy
+psycopg2-binary
